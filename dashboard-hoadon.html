@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard Hoa Don Ban Hang</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:sans-serif;background:#f0f4f8;color:#1e293b;min-height:100vh;font-size:13px}
+#loading{position:fixed;inset:0;background:rgba(15,23,42,.75);display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px;z-index:9999}
+#loading p{color:#fff;font-size:15px}
+.spin{width:40px;height:40px;border:3px solid rgba(255,255,255,.2);border-top-color:#0ea5e9;border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#setup-screen{display:none;align-items:center;justify-content:center;min-height:100vh;padding:20px;background:#f0f4f8}
+.setup-card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:36px;max-width:520px;width:100%;box-shadow:0 4px 24px rgba(0,0,0,.06)}
+.setup-logo{font-size:28px;margin-bottom:8px}
+.setup-card h1{font-size:20px;color:#0f172a;margin-bottom:6px}
+.setup-card>p{color:#64748b;margin-bottom:24px;font-size:13px;line-height:1.6}
+.setup-card label{display:block;font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+.setup-card input[type=text]{width:100%;padding:10px 14px;border-radius:8px;border:1px solid #e2e8f0;background:#f8fafc;color:#1e293b;font-size:13px;margin-bottom:14px;outline:none}
+.setup-card input[type=text]:focus{border-color:#3b82f6}
+.btn-go{width:100%;padding:12px;border-radius:8px;background:#1d4ed8;border:none;color:#fff;font-size:14px;font-weight:700;cursor:pointer}
+.btn-go:hover{background:#1e40af}
+.setup-hint{font-size:12px;color:#475569;margin-top:18px;padding:14px;background:#f8fafc;border-radius:8px;line-height:1.8;border:1px solid #e2e8f0}
+.setup-hint b{color:#1e293b}
+.col-map{margin-top:18px;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden}
+.col-map-head{background:#f8fafc;padding:8px 14px;font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.5px;font-weight:700}
+.col-map-row{display:flex;align-items:center;gap:10px;padding:6px 14px;border-top:1px solid #f1f5f9;font-size:12px;color:#475569}
+.col-map-row label{width:140px;flex-shrink:0}
+.col-map-row input{width:56px;padding:4px 8px;border-radius:5px;border:1px solid #e2e8f0;background:#fff;color:#1e293b;text-align:center}
+#hdr{background:#1e3a5f;padding:0 20px;display:flex;align-items:center;gap:12px;height:52px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+#hdr h1{font-size:15px;font-weight:700;flex:1;color:#fff}
+#hdr .logo{font-size:20px}
+.hdr-meta{font-size:11px;color:rgba(255,255,255,.55)}
+.hdr-btn{padding:6px 14px;border-radius:6px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font-size:12px;cursor:pointer}
+.hdr-btn:hover{background:rgba(255,255,255,.2)}
+#err-bar{display:none;margin:10px 16px;padding:10px 14px;background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;color:#dc2626;font-size:12px}
+#fbr{background:#fff;border-bottom:1px solid #e2e8f0;padding:10px 16px;display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;box-shadow:0 1px 4px rgba(0,0,0,.04)}
+.fg{display:flex;flex-direction:column;gap:3px}
+.fg label{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.5px;font-weight:600}
+.fg select,.fg input[type=date]{padding:7px 9px;border-radius:6px;border:1px solid #e2e8f0;background:#f8fafc;color:#1e293b;font-size:12px;min-width:120px;outline:none}
+.fg select:focus,.fg input[type=date]:focus{border-color:#3b82f6;background:#fff}
+.fbr-apply{padding:7px 18px;border-radius:6px;background:#1d4ed8;border:none;color:#fff;font-weight:700;font-size:12px;cursor:pointer;align-self:flex-end}
+.fbr-apply:hover{background:#1e40af}
+.fbr-reset{padding:7px 12px;border-radius:6px;border:1px solid #e2e8f0;background:#fff;color:#64748b;font-size:12px;cursor:pointer;align-self:flex-end}
+.fbr-reset:hover{background:#f1f5f9}
+#row-ct{font-size:11px;color:#64748b;align-self:flex-end;white-space:nowrap;background:#f1f5f9;padding:5px 10px;border-radius:20px;font-weight:600}
+#main{padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+#kpi-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.kc{background:#fff;border-radius:12px;padding:14px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 1px 6px rgba(0,0,0,.05);border:1px solid #f1f5f9;border-top:3px solid transparent;transition:box-shadow .15s}
+.kc:hover{box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.kc.k1{border-top-color:#0ea5e9}.kc.k2{border-top-color:#14b8a6}.kc.k3{border-top-color:#22c55e}
+.kc.k4{border-top-color:#f97316}.kc.k5{border-top-color:#8b5cf6}.kc.k6{border-top-color:#ef4444}
+.kc-ic{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex-shrink:0;letter-spacing:.3px}
+.kc.k1 .kc-ic{background:#e0f2fe;color:#0369a1}.kc.k2 .kc-ic{background:#d1fae5;color:#047857}
+.kc.k3 .kc-ic{background:#dcfce7;color:#15803d}.kc.k4 .kc-ic{background:#fff7ed;color:#c2410c}
+.kc.k5 .kc-ic{background:#ede9fe;color:#6d28d9}.kc.k6 .kc-ic{background:#fef2f2;color:#dc2626}
+.kc-body{flex:1;min-width:0}
+.kc-lbl{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.4px;font-weight:600;margin-bottom:4px}
+.kc-val{font-size:20px;font-weight:800;line-height:1;white-space:nowrap}
+.kc.k1 .kc-val{color:#0369a1}.kc.k2 .kc-val{color:#047857}.kc.k3 .kc-val{color:#15803d}
+.kc.k4 .kc-val{color:#c2410c}.kc.k5 .kc-val{color:#6d28d9}.kc.k6 .kc-val{color:#dc2626}
+.kc-sub{font-size:10px;color:#94a3b8;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cr1{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+.cr2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.cr3{display:grid;grid-template-columns:3fr 2fr;gap:12px}
+.cc{background:#fff;border-radius:12px;padding:16px;box-shadow:0 1px 6px rgba(0,0,0,.05);border:1px solid #f1f5f9}
+.cc-t{font-size:11px;font-weight:700;color:#475569;margin-bottom:12px;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid #f1f5f9;padding-bottom:10px}
+#tbl-sec{background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 6px rgba(0,0,0,.05);border:1px solid #f1f5f9}
+.tbl-hdr{padding:12px 16px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#f8fafc}
+.tbl-hdr h3{font-size:11px;font-weight:700;flex:1;color:#475569;text-transform:uppercase;letter-spacing:.5px}
+#tbl-srch{padding:6px 10px;border-radius:6px;border:1px solid #e2e8f0;background:#fff;color:#1e293b;font-size:12px;width:200px;outline:none}
+#tbl-srch:focus{border-color:#3b82f6}
+.tbl-info-top{font-size:11px;color:#64748b;background:#f1f5f9;padding:4px 10px;border-radius:20px;font-weight:600}
+.tbl-wrap{overflow-x:auto;max-height:360px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:12px;min-width:900px}
+thead th{position:sticky;top:0;background:#f8fafc;padding:9px 12px;text-align:left;font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.5px;border-bottom:2px solid #e2e8f0;white-space:nowrap;cursor:pointer;font-weight:700}
+thead th:hover{color:#1e293b}
+tbody tr{border-bottom:1px solid #f8fafc}
+tbody tr:hover{background:#f0f9ff}
+tbody tr:nth-child(even){background:#fafafa}
+tbody tr:nth-child(even):hover{background:#f0f9ff}
+tbody td{padding:8px 12px;white-space:nowrap;color:#334155}
+.badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:10px;font-weight:700}
+.bg{background:#d1fae5;color:#065f46}.bd2{background:#fee2e2;color:#991b1b}
+.bt{background:#fff7ed;color:#9a3412}.bda{background:#d1fae5;color:#065f46}.bch{background:#fef3c7;color:#92400e}
+.tbl-ftr{padding:10px 16px;border-top:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;background:#f8fafc}
+.tbl-ftr span{font-size:11px;color:#64748b}
+#pager{display:flex;gap:4px}
+.pg{padding:4px 10px;border-radius:4px;border:1px solid #e2e8f0;background:#fff;color:#475569;font-size:11px;cursor:pointer}
+.pg:hover{border-color:#3b82f6;color:#1d4ed8}
+.pg.on{background:#1d4ed8;color:#fff;border-color:#1d4ed8;font-weight:700}
+.no-data{padding:40px;text-align:center;color:#94a3b8}
+@media(max-width:1100px){#kpi-grid{grid-template-columns:repeat(3,1fr)}.cr1,.cr2,.cr3{grid-template-columns:1fr}}
+@media(max-width:700px){#kpi-grid{grid-template-columns:repeat(2,1fr)}}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:#f8fafc}
+::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px}
+
+/* KPI GROUPS */
+#kpi-section{display:flex;flex-direction:column;gap:10px}
+.kg{background:#fff;border-radius:12px;padding:16px 18px;box-shadow:0 1px 6px rgba(0,0,0,.05);border:1px solid #f1f5f9}
+.kg-hdr{display:flex;align-items:center;gap:12px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #f1f5f9}
+.kg-num{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;flex-shrink:0}
+.kg-title{font-size:13px;font-weight:700;color:#1e293b;line-height:1.2}
+.kg-sub2{font-size:11px;color:#94a3b8;margin-top:2px}
+.kg-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.km{background:#f8fafc;border-radius:8px;padding:12px 14px;border:1px solid #f1f5f9;transition:box-shadow .15s}
+.km:hover{box-shadow:0 2px 8px rgba(0,0,0,.07);background:#fff}
+.km-lbl{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.5px;font-weight:600;margin-bottom:6px}
+.km-val{font-size:18px;font-weight:800;line-height:1.1;margin-bottom:4px}
+.km-sub{font-size:11px;color:#94a3b8}
+
+#login-overlay{position:fixed;inset:0;z-index:9999;background:linear-gradient(135deg,#0f172a,#1e293b);display:flex;align-items:center;justify-content:center;}
+#login-overlay.hidden{display:none;}
+.login-box{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:36px 28px;width:300px;max-width:90vw;text-align:center;}
+.login-logo{font-size:36px;margin-bottom:12px;}
+.login-title{font-size:18px;font-weight:700;color:#fff;margin-bottom:4px;}
+.login-sub{font-size:13px;color:rgba(255,255,255,.5);margin-bottom:24px;}
+.login-inp{width:100%;padding:13px 16px;border-radius:11px;border:1.5px solid rgba(255,255,255,.15);background:rgba(255,255,255,.07);color:#fff;font-size:16px;outline:none;box-sizing:border-box;text-align:center;letter-spacing:4px;font-weight:700;}
+.login-inp:focus{border-color:#00d26a;}
+.login-inp::placeholder{letter-spacing:normal;font-weight:400;}
+.login-btn{margin-top:14px;width:100%;padding:13px;border-radius:11px;border:none;background:#00d26a;color:#fff;font-size:15px;font-weight:700;cursor:pointer;}
+.login-btn:active{opacity:.85;}
+.login-err{margin-top:10px;font-size:13px;color:#ff6b6b;min-height:18px;}
+
+</style>
+</head>
+<body>
+
+<div id="login-overlay">
+  <div class="login-box">
+    <div class="login-logo">📋</div>
+    <div class="login-title">Dashboard Hoa Don</div>
+    <div class="login-sub">Nhap mat khau de tiep tuc</div>
+    <input class="login-inp" type="password" id="loginInp" placeholder="Mat khau..." maxlength="30" onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="login-btn" onclick="doLogin()">Dang nhap</button>
+    <div class="login-err" id="loginErr"></div>
+  </div>
+</div>
+
+<div id="loading"><div class="spin"></div><p>Dang tai du lieu tu Google Sheet...</p></div>
+<div id="setup-screen">
+  <div class="setup-card">
+    <div class="setup-logo">📊</div>
+    <h1>Dashboard Hoa Don Ban Hang</h1>
+    <p>Ket noi Google Sheet de phan tich du lieu hoa don, doanh thu, cong no va hieu suat giao hang.</p>
+    <label>Link Google Sheet</label>
+    <input type="text" id="inp-url" placeholder="https://docs.google.com/spreadsheets/d/..." />
+    <label>Ten sheet (de trong neu dung sheet dau tien)</label>
+    <input type="text" id="inp-sname" placeholder="vi du: HoaDon" />
+    <div class="col-map">
+      <div class="col-map-head">Vi tri cot (bat dau tu 0)</div>
+      <div class="col-map-row"><label>Ngay</label><input type="number" id="ci-ngay" value="2"></div>
+      <div class="col-map-row"><label>Cua hang</label><input type="number" id="ci-ch" value="3"></div>
+      <div class="col-map-row"><label>Nguoi giao</label><input type="number" id="ci-ng" value="4"></div>
+      <div class="col-map-row"><label>San pham</label><input type="number" id="ci-sp" value="5"></div>
+      <div class="col-map-row"><label>Tinh trang</label><input type="number" id="ci-tt" value="6"></div>
+      <div class="col-map-row"><label>So luong</label><input type="number" id="ci-sl" value="7"></div>
+      <div class="col-map-row"><label>KL</label><input type="number" id="ci-kl" value="8"></div>
+      <div class="col-map-row"><label>Don gia</label><input type="number" id="ci-dg" value="10"></div>
+      <div class="col-map-row"><label>Thanh tien gross</label><input type="number" id="ci-gr" value="11"></div>
+      <div class="col-map-row"><label>CK tien</label><input type="number" id="ci-ck" value="13"></div>
+      <div class="col-map-row"><label>VAT tien</label><input type="number" id="ci-vt" value="15"></div>
+      <div class="col-map-row"><label>Thanh tien net</label><input type="number" id="ci-net" value="16"></div>
+      <div class="col-map-row"><label>Thanh toan TT</label><input type="number" id="ci-pay" value="17"></div>
+    </div>
+    <br>
+    <button class="btn-go" onclick="saveSetup()">Bat dau phan tich →</button>
+    <div class="setup-hint">
+      <b>Cach lay link:</b> File → Share → Publish to web → Sheet → CSV → Publish → copy link trong hop thoai<br><br>
+      <b>Neu loi 403, doi proxy:</b><br>
+      <select id="sel-proxy" style="margin-top:6px;padding:6px 10px;border-radius:6px;border:1px solid #e2e8f0;background:#fff;color:#1e293b;font-size:12px;width:100%" onchange="localStorage.setItem('ds_proxy',this.value)">
+        <option value="codetabs">codetabs.com (mac dinh — dang hoat dong)</option>
+        <option value="allorigins">allorigins.win</option>
+        <option value="corsproxy">corsproxy.io</option>
+      </select>
+    </div>
+  </div>
+</div>
+<div id="app" style="display:none">
+  <header id="hdr">
+    <span class="logo">📊</span>
+    <h1>Dashboard Hoa Don Ban Hang</h1>
+    <span class="hdr-meta" id="upd-time"></span>
+    <button class="hdr-btn" onclick="loadData()">↻ Lam moi</button>
+    <button class="hdr-btn" onclick="showSetup()">⚙ Cai dat</button>
+  </header>
+  <div id="err-bar"></div>
+  <div id="fbr">
+    <div class="fg"><label>Tu ngay</label><input type="date" id="f-from"></div>
+    <div class="fg"><label>Den ngay</label><input type="date" id="f-to"></div>
+    <div class="fg"><label>Cua hang</label><select id="f-ch"><option value="">Tat ca</option></select></div>
+    <div class="fg"><label>Nguoi giao</label><select id="f-ng"><option value="">Tat ca</option></select></div>
+    <div class="fg"><label>San pham</label><select id="f-sp"><option value="">Tat ca</option></select></div>
+    <div class="fg"><label>Tinh trang</label>
+      <select id="f-tt"><option value="">Tat ca</option><option value="Giao">Giao</option><option value="Doi">Doi</option><option value="Tang">Tang</option></select>
+    </div>
+    <div class="fg"><label>Thanh toan</label>
+      <select id="f-pay"><option value="">Tat ca</option><option value="Da thanh toan">Da thanh toan</option><option value="Chua thanh toan">Chua thanh toan</option></select>
+    </div>
+    <button class="fbr-apply" onclick="applyFilters()">Ap dung</button>
+    <button class="fbr-reset" onclick="resetFilters()">Dat lai</button>
+    <span id="row-ct"></span>
+  </div>
+  <div id="main">
+    <div id="kpi-section"></div>
+    <div class="cr1">
+      <div class="cc"><div class="cc-t">Doanh thu theo ngay <span id="lbl-daily"></span></div><canvas id="c-daily" height="160"></canvas></div>
+      <div class="cc"><div class="cc-t">Phan bo tinh trang giao hang</div><canvas id="c-status" height="160"></canvas></div>
+    </div>
+    <div class="cr2">
+      <div class="cc"><div class="cc-t">Top 10 cua hang — doanh thu</div><canvas id="c-store" height="260"></canvas></div>
+      <div class="cc"><div class="cc-t">Doanh thu theo san pham</div><canvas id="c-product" height="260"></canvas></div>
+      <div class="cc"><div class="cc-t">Hieu suat nguoi giao</div><canvas id="c-staff" height="260"></canvas></div>
+    </div>
+    <div class="cr3">
+      <div class="cc"><div class="cc-t">Cong no chua thu — top cua hang</div><canvas id="c-debt" height="150"></canvas></div>
+      <div class="cc"><div class="cc-t">Ty le thanh toan theo cua hang</div><canvas id="c-pay" height="150"></canvas></div>
+    </div>
+    <div id="tbl-sec">
+      <div class="tbl-hdr">
+        <h3>Chi tiet hoa don</h3>
+        <input type="text" id="tbl-srch" placeholder="Tim kiem..." oninput="renderTable(1)">
+        <span class="tbl-info-top" id="tbl-top-info"></span>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th onclick="sortTable('ngay')">Ngay</th><th onclick="sortTable('ch')">Cua hang</th>
+            <th onclick="sortTable('ng')">Nguoi giao</th><th onclick="sortTable('sp')">San pham</th>
+            <th>Tinh trang</th><th onclick="sortTable('sl')">SL</th><th>KL</th>
+            <th onclick="sortTable('dg')">Don gia</th><th onclick="sortTable('gr')">Thanh tien</th>
+            <th>CK</th><th>VAT</th><th onclick="sortTable('net')">Net</th><th>Thanh toan</th>
+          </tr></thead>
+          <tbody id="tbl-body"></tbody>
+        </table>
+      </div>
+      <div class="tbl-ftr"><span id="tbl-info"></span><div id="pager"></div></div>
+    </div>
+  </div>
+</div>
+<script>
+
+var C = {
+  ngay:2, ch:3, ng:4, sp:5, tt:6, sl:7, kl:8,
+  dg:10, gr:11, ck:13, vt:15, net:16, pay:17
+};
+var RAW=[], FILT=[], charts={}, PAGE=50, curPage=1;
+var sortCol=null, sortAsc=true;
+
+// ===== SETUP =====
+function saveSetup(){
+  var url=(document.getElementById('inp-url').value||'').trim();
+  if(!url){alert('Vui long nhap link Google Sheet');return;}
+  localStorage.setItem('ds_url',url);
+  localStorage.setItem('ds_sheet',document.getElementById('inp-sname').value.trim());
+  var cols=['ngay','ch','ng','sp','tt','sl','kl','dg','gr','ck','vt','net','pay'];
+  var ids =['ci-ngay','ci-ch','ci-ng','ci-sp','ci-tt','ci-sl','ci-kl','ci-dg','ci-gr','ci-ck','ci-vt','ci-net','ci-pay'];
+  var cfg={};
+  cols.forEach(function(c,i){cfg[c]=parseInt(document.getElementById(ids[i]).value)||C[c];});
+  localStorage.setItem('ds_cols',JSON.stringify(cfg));
+  C=cfg;
+  showApp();
+  initCharts();
+  loadData();
+}
+function showSetup(){
+  document.getElementById('setup-screen').style.display='flex';
+  document.getElementById('app').style.display='none';
+}
+function showApp(){
+  document.getElementById('setup-screen').style.display='none';
+  document.getElementById('app').style.display='block';
+}
+function buildCsvUrl(raw,sname){
+  var isPubUrl=(raw.indexOf('/pub?')>=0||raw.indexOf('&output=csv')>=0);
+  var gvizUrl, pubUrl;
+  if(isPubUrl){
+    // Nguoi dung dan thang link tu dialog "Xuat ban len web" -> dung luon
+    pubUrl=raw.indexOf('output=csv')>=0?raw:raw+'&output=csv';
+    gvizUrl=pubUrl;
+  } else {
+    var m=raw.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+    if(!m)return raw;
+    var id=m[1];
+    var gm=raw.match(/[#&?]gid=(\d+)/);
+    var gid=gm?gm[1]:'0';
+    pubUrl='https://docs.google.com/spreadsheets/d/'+id+'/pub?gid='+gid+'&single=true&output=csv';
+    if(sname){pubUrl='https://docs.google.com/spreadsheets/d/'+id+'/pub?output=csv&sheet='+encodeURIComponent(sname);}
+    gvizUrl=pubUrl;
+  }
+  if(location.protocol==="file:"){
+    // Thu nhieu proxy, dung allorigins lam chinh
+    var proxy=localStorage.getItem('ds_proxy')||'codetabs';
+    if(proxy==='allorigins'){return 'https://api.allorigins.win/raw?url='+encodeURIComponent(gvizUrl);}
+    if(proxy==='corsproxy'){return 'https://corsproxy.io/?'+encodeURIComponent(gvizUrl);}
+    if(proxy==='codetabs'){return 'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(gvizUrl);}
+  }
+  return gvizUrl;
+}
+
+// ===== DATA LOAD =====
+function loadData(){
+  var raw=localStorage.getItem('ds_url')||'';
+  var sn=localStorage.getItem('ds_sheet')||'';
+  if(!raw){showSetup();return;}
+  var url=buildCsvUrl(raw,sn);
+  showLoad(true); showErr('');
+  fetch(url)
+    .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status+'. Kiem tra Sheet da chia se "Anyone can view" chua?');return r.text();})
+    .then(function(txt){
+      parseCSV(txt);
+      fillFilters();
+      applyFilters();
+      var d=new Date();
+      document.getElementById('upd-time').textContent=
+        'Cap nhat: '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
+    })
+    .catch(function(e){
+      showErr('[Loi] '+e.message+' — Kiem tra: Sheet da chia se "Bat ky ai co link → Nguoi xem" chua?');
+    })
+    .finally(function(){showLoad(false);});
+}
+
+// ===== CSV PARSE =====
+function parseCSV(txt){
+  var lines=txt.replace(/\r/g,'').split('\n').filter(function(l){return l.trim();});
+  if(lines.length<2){RAW=[];return;}
+  RAW=[];
+  for(var i=1;i<lines.length;i++){
+    var cols=parseLine(lines[i]);
+    if(cols.length<4)continue;
+    RAW.push(cols);
+  }
+}
+function parseLine(s){
+  var res=[],cur='',q=false;
+  for(var i=0;i<s.length;i++){
+    var c=s[i];
+    if(c==='"'){if(q&&s[i+1]==='"'){cur+='"';i++;}else q=!q;}
+    else if(c===','&&!q){res.push(cur);cur='';}
+    else cur+=c;
+  }
+  res.push(cur);
+  return res;
+}
+function num(r,k){return parseFloat((r[C[k]]||'').replace(/[^0-9.-]/g,''))||0;}
+function str(r,k){return (r[C[k]]||'').trim();}
+
+// ===== FILTERS =====
+function fillFilters(){
+  var ch={},ng={},sp={};
+  RAW.forEach(function(r){
+    if(str(r,'ch'))ch[str(r,'ch')]=1;
+    if(str(r,'ng'))ng[str(r,'ng')]=1;
+    if(str(r,'sp'))sp[str(r,'sp')]=1;
+  });
+  function fill(id,obj){
+    var el=document.getElementById(id),v=el.value;
+    el.innerHTML='<option value="">Tat ca</option>';
+    Object.keys(obj).sort().forEach(function(k){
+      var o=document.createElement('option');o.value=k;o.textContent=k;el.appendChild(o);
+    });
+    if(v)el.value=v;
+  }
+  fill('f-ch',ch);fill('f-ng',ng);fill('f-sp',sp);
+}
+
+function applyFilters(){
+  var fFrom=document.getElementById('f-from').value;
+  var fTo=document.getElementById('f-to').value;
+  var fCh=document.getElementById('f-ch').value;
+  var fNg=document.getElementById('f-ng').value;
+  var fSp=document.getElementById('f-sp').value;
+  var fTt=document.getElementById('f-tt').value;
+  var fPay=document.getElementById('f-pay').value;
+  FILT=RAW.filter(function(r){
+    var ngay=str(r,'ngay');
+    if(fFrom&&ngay<fFrom)return false;
+    if(fTo&&ngay>fTo)return false;
+    if(fCh&&str(r,'ch')!==fCh)return false;
+    if(fNg&&str(r,'ng')!==fNg)return false;
+    if(fSp&&str(r,'sp')!==fSp)return false;
+    if(fTt){
+      var tt=str(r,'tt');
+      if(fTt==='Giao'&&tt!=='Giao')return false;
+      if(fTt==='Doi'&&tt!=='Doi'&&tt!=='\u0110\u1ed5i')return false;
+      if(fTt==='Tang'&&tt!=='Tang'&&tt!=='T\u0103ng')return false;
+    }
+    if(fPay){
+      var pay=str(r,'pay');
+      if(fPay==='Da thanh toan'&&pay.indexOf('\u0110\u00e3')<0&&pay.indexOf('Da')<0)return false;
+      if(fPay==='Chua thanh toan'&&pay.indexOf('Ch\u01b0a')<0&&pay.indexOf('Chua')<0)return false;
+    }
+    return true;
+  });
+  document.getElementById('row-ct').textContent=FILT.length.toLocaleString('vi')+' dong';
+  curPage=1;
+  renderAll();
+}
+
+function resetFilters(){
+  ['f-from','f-to'].forEach(function(id){document.getElementById(id).value='';});
+  ['f-ch','f-ng','f-sp','f-tt','f-pay'].forEach(function(id){document.getElementById(id).value='';});
+  applyFilters();
+}
+
+// ===== KPI =====
+function renderKPIs(){
+  var dt=0,giao=0,doi=0,tang=0,sl=0,tongKL=0;
+  var tongCK=0,tongGross=0;
+  var no=0,daTT=0,chuaTT=0;
+  var byStoreDebt={},byStoreAll={},byStaffDT={};
+  var dates={},stores={};
+  FILT.forEach(function(r){
+    var n=num(r,'net'),t=str(r,'tt'),p=str(r,'pay'),s=num(r,'sl');
+    var kl=parseFloat((r[C.kl]||'').replace(/[^0-9.]/g,''))||s;
+    var ch=str(r,'ch'),ng=str(r,'ng');
+    var ck=num(r,'ck'),gr=num(r,'gr');
+    var isGiao=(t==='Giao');
+    var isDoi=(t==='\u0110\u1ed5i'||t==='Doi');
+    var isTang=(t==='T\u0103ng'||t==='Tang');
+    if(isGiao){dt+=n;giao++;sl+=s;tongKL+=kl;tongGross+=gr;tongCK+=ck;}
+    if(isDoi)doi++;
+    if(isTang)tang++;
+    var daTTok=(p.indexOf('\u0110\u00e3')>=0||p.indexOf('Da ')>=0);
+    var chuaTTok=(p.indexOf('Ch\u01b0a')>=0||p.indexOf('Chua')>=0);
+    if(daTTok)daTT+=n;
+    if(chuaTTok){chuaTT+=n;no+=n;}
+    if(ch&&chuaTTok)byStoreDebt[ch]=(byStoreDebt[ch]||0)+n;
+    if(ch)byStoreAll[ch]=(byStoreAll[ch]||0)+(isGiao?n:0);
+    if(ng&&isGiao)byStaffDT[ng]=(byStaffDT[ng]||0)+n;
+    if(str(r,'ngay'))dates[str(r,'ngay')]=1;
+    if(ch)stores[ch]=1;
+  });
+  var total=giao+doi+tang;
+  var rGiao=total?Math.round(giao/total*1000)/10:0;
+  var rDoi=total?Math.round(doi/total*1000)/10:0;
+  var rTT=(daTT+chuaTT)?Math.round(daTT/(daTT+chuaTT)*1000)/10:0;
+  var ckPct=tongGross?Math.round(tongCK/tongGross*1000)/10:0;
+  var asp=sl?Math.round(dt/sl):0;
+  var soNgay=Object.keys(dates).length;
+  var soDiem=Object.keys(stores).length;
+  var soDiemGiao=Object.keys(byStoreAll).filter(function(k){return byStoreAll[k]>0;}).length;
+  var soDiemKhongDon=soDiem-soDiemGiao;
+  var sortedDebt=Object.entries(byStoreDebt).sort(function(a,b){return b[1]-a[1];});
+  var topNo=sortedDebt.length?sortedDebt[0]:[null,0];
+  var sortedStaff=Object.entries(byStaffDT).sort(function(a,b){return b[1]-a[1];});
+  var topStaff=sortedStaff.length?sortedStaff[0]:[null,0];
+
+  function grp(num,col,bg,title,sub,metrics){
+    var mh='';
+    metrics.forEach(function(m){
+      mh+='<div class="km"><div class="km-lbl">'+m.lbl+'</div>'
+        +'<div class="km-val" style="color:'+col+'">'+m.val+'</div>'
+        +'<div class="km-sub">'+m.sub+'</div></div>';
+    });
+    return '<div class="kg">'
+      +'<div class="kg-hdr"><div class="kg-num" style="background:'+bg+';color:'+col+'">'+num+'</div>'
+      +'<div><div class="kg-title">'+title+'</div><div class="kg-sub2">'+sub+'</div></div></div>'
+      +'<div class="kg-row">'+mh+'</div></div>';
+  }
+
+  var h='';
+  h+=grp('01','#0369a1','#e0f2fe','Doanh thu & San luong','Hieu qua ban hang tong the',[
+    {lbl:'Tong doanh thu (net)',val:fmtFull(dt),sub:soNgay+' ngay co giao dich'},
+    {lbl:'So don giao',val:giao.toLocaleString('vi')+' don',sub:'TB '+fmtI(giao?Math.round(dt/giao):0)+'d/don'},
+    {lbl:'Tong san luong',val:sl.toLocaleString('vi')+' goi',sub:'KL: '+Math.round(tongKL).toLocaleString('vi')},
+    {lbl:'Don gia BQ (ASP)',val:fmtI(asp)+'d/goi',sub:'Tren '+sl.toLocaleString('vi')+' goi giao'}
+  ]);
+  h+=grp('02','#047857','#d1fae5','Tinh trang giao hang','Hieu qua van hanh doi giao',[
+    {lbl:'Ty le giao thanh cong',val:rGiao+'%',sub:giao+' / '+total+' don'},
+    {lbl:'Ty le doi tra',val:rDoi+'%',sub:doi.toLocaleString('vi')+' don bi doi'},
+    {lbl:'Hang tang (Promo)',val:tang.toLocaleString('vi')+' don',sub:'Kiem soat chi phi khuyen mai'},
+    {lbl:'Nguoi giao tot nhat',val:topStaff[0]?shorten(topStaff[0],16):'--',sub:fmtM(topStaff[1])+' doanh thu'}
+  ]);
+  h+=grp('03','#c2410c','#fff7ed','Cong no & Thanh toan','Dong tien ve thuc te',[
+    {lbl:'Tong cong no chua thu',val:fmtFull(no),sub:sortedDebt.length+' cua hang con no'},
+    {lbl:'Ty le da thu tien',val:rTT+'%',sub:'Da thu '+fmtFull(daTT)},
+    {lbl:'Cua hang no nhieu nhat',val:topNo[0]?shorten(topNo[0],16):'--',sub:topNo[1]?fmtFull(topNo[1]):'0d'},
+    {lbl:'Cong no / Tong DT',val:dt?(Math.round(no/dt*1000)/10)+'%':'--',sub:'Ty le no tren doanh thu'}
+  ]);
+  h+=grp('04','#6d28d9','#ede9fe','Chiet khau & Gia ban','Anh huong den bien loi nhuan',[
+    {lbl:'Tong CK da cap',val:fmtFull(tongCK),sub:ckPct+'% tren thanh tien'},
+    {lbl:'CK binh quan / don',val:fmtI(giao?Math.round(tongCK/giao):0)+'d',sub:'Tren '+giao+' don giao'},
+    {lbl:'Tong thanh tien gross',val:fmtM(tongGross),sub:'Truoc khi tru chiet khau'}
+  ]);
+  h+=grp('05','#0f766e','#ccfbf1','Phu diem & Tan suat','Suc manh phan phoi',[
+    {lbl:'So diem ban ghe tham',val:soDiem.toLocaleString('vi')+' diem',sub:soNgay+' ngay co giao hang'},
+    {lbl:'Diem co don giao',val:soDiemGiao+' / '+soDiem+' diem',sub:soDiemKhongDon>0?soDiemKhongDon+' diem khong co don':'Tat ca diem co don'},
+    {lbl:'Tan suat trung binh',val:soDiem?(soNgay/soDiem).toFixed(2):'--'+' ngay/diem',sub:'Muc do phu song'}
+  ]);
+  document.getElementById('kpi-section').innerHTML=h;
+}
+
+// ===== CHARTS INIT =====
+function initCharts(){
+  Chart.defaults.color='#374151';
+  Chart.defaults.font={family:'sans-serif',size:11};
+  var grid={color:'#e5e7eb'};
+  var gr2={color:'#f3f4f6'};
+
+  charts.daily=new Chart(document.getElementById('c-daily').getContext('2d'),{
+    type:'line',
+    data:{labels:[],datasets:[
+      {label:'Doanh thu',data:[],borderColor:'#0ea5e9',backgroundColor:'rgba(14,165,233,.08)',tension:.4,fill:true,pointRadius:2,pointHoverRadius:4},
+      {label:'Cong no phat sinh',data:[],borderColor:'#f97316',backgroundColor:'transparent',tension:.4,borderDash:[5,4],pointRadius:2}
+    ]},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'top',labels:{boxWidth:10,padding:12}}},scales:{y:{beginAtZero:true,ticks:{callback:fmtAxis},grid:grid},x:{grid:gr2,ticks:{maxTicksLimit:15}}}}
+  });
+
+  charts.status=new Chart(document.getElementById('c-status').getContext('2d'),{
+    type:'doughnut',
+    data:{labels:['Giao','Doi','Tang'],datasets:[{data:[0,0,0],backgroundColor:['#14b8a6','#ef4444','#f97316'],borderColor:'#ffffff',borderWidth:2,hoverOffset:6}]},
+    options:{responsive:true,cutout:'62%',plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:14}}}}
+  });
+
+  charts.store=new Chart(document.getElementById('c-store').getContext('2d'),{
+    type:'bar',
+    data:{labels:[],datasets:[{label:'Doanh thu',data:[],backgroundColor:'rgba(59,130,246,.8)',borderRadius:4,borderSkipped:false}]},
+    options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return ' '+fmtFull(c.parsed.x);}}}},scales:{x:{beginAtZero:true,ticks:{callback:fmtAxis},grid:grid},y:{grid:gr2,ticks:{font:{size:10}}}}}
+  });
+
+  charts.product=new Chart(document.getElementById('c-product').getContext('2d'),{
+    type:'bar',
+    data:{labels:[],datasets:[{label:'Doanh thu',data:[],backgroundColor:'rgba(139,92,246,.8)',borderRadius:4}]},
+    options:{responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return ' '+fmtFull(c.parsed.y);}}}},scales:{y:{beginAtZero:true,ticks:{callback:fmtAxis},grid:grid},x:{grid:gr2}}}
+  });
+
+  charts.staff=new Chart(document.getElementById('c-staff').getContext('2d'),{
+    type:'bar',
+    data:{labels:[],datasets:[
+      {label:'Doanh thu',data:[],backgroundColor:'rgba(16,185,129,.8)',borderRadius:4,yAxisID:'y'},
+      {label:'So diem giao',data:[],backgroundColor:'rgba(99,102,241,.5)',borderRadius:4,yAxisID:'y2'}
+    ]},
+    options:{responsive:true,plugins:{legend:{position:'top',labels:{boxWidth:10,padding:10}}},scales:{y:{beginAtZero:true,position:'left',ticks:{callback:fmtAxis},grid:grid},y2:{beginAtZero:true,position:'right',grid:gr2,ticks:{font:{size:10}}}}}
+  });
+
+  charts.debt=new Chart(document.getElementById('c-debt').getContext('2d'),{
+    type:'bar',
+    data:{labels:[],datasets:[{label:'Cong no',data:[],backgroundColor:'rgba(239,68,68,.75)',borderRadius:4,borderSkipped:false}]},
+    options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return ' '+fmtFull(c.parsed.x);}}}},scales:{x:{beginAtZero:true,ticks:{callback:fmtAxis},grid:grid},y:{grid:gr2,ticks:{font:{size:10}}}}}
+  });
+
+  charts.pay=new Chart(document.getElementById('c-pay').getContext('2d'),{
+    type:'bar',
+    data:{labels:[],datasets:[
+      {label:'Da TT',data:[],backgroundColor:'rgba(16,185,129,.75)',borderRadius:4,stack:'s'},
+      {label:'Chua TT',data:[],backgroundColor:'rgba(239,68,68,.65)',borderRadius:4,stack:'s'}
+    ]},
+    options:{responsive:true,plugins:{legend:{position:'top',labels:{boxWidth:10,padding:10}}},scales:{x:{stacked:true,grid:gr2,ticks:{font:{size:10},maxRotation:45}},y:{stacked:true,beginAtZero:true,ticks:{callback:fmtAxis},grid:grid}}}
+  });
+}
+
+// ===== CHARTS UPDATE =====
+function updateCharts(){
+  var byDate={},byStore={},byProduct={},byStaff={},debtStore={},payStore={};
+  var g=0,d=0,t=0;
+
+  FILT.forEach(function(r){
+    var ngay=str(r,'ngay');
+    var ch=str(r,'ch');
+    var ng=str(r,'ng');
+    var sp=str(r,'sp');
+    var tinh=str(r,'tt');
+    var pay=str(r,'pay');
+    var net=num(r,'net');
+    var sl=num(r,'sl');
+    var isG=(tinh==='Giao');
+    var isDa=(pay.indexOf('\u0110\u00e3')>=0||pay.indexOf('Da ')>=0);
+    var isChua=(pay.indexOf('Ch\u01b0a')>=0||pay.indexOf('Chua')>=0);
+
+    if(tinh==='Giao')g++;
+    else if(tinh==='\u0110\u1ed5i'||tinh==='Doi')d++;
+    else if(tinh==='T\u0103ng'||tinh==='Tang')t++;
+
+    if(ngay){
+      if(!byDate[ngay])byDate[ngay]={dt:0,no:0};
+      if(isG)byDate[ngay].dt+=net;
+      if(isChua)byDate[ngay].no+=net;
+    }
+    if(ch&&isG){byStore[ch]=(byStore[ch]||0)+net;}
+    if(sp&&isG){byProduct[sp]=(byProduct[sp]||0)+net;}
+    if(ng&&isG){
+      if(!byStaff[ng])byStaff[ng]={dt:0,pts:{}};
+      byStaff[ng].dt+=net;byStaff[ng].pts[ch]=1;
+    }
+    if(ch&&isChua){debtStore[ch]=(debtStore[ch]||0)+net;}
+    if(ch){
+      if(!payStore[ch])payStore[ch]={da:0,chua:0};
+      if(isDa)payStore[ch].da+=net;
+      if(isChua)payStore[ch].chua+=net;
+    }
+  });
+
+  var dates=Object.keys(byDate).sort();
+  document.getElementById('lbl-daily').textContent=dates.length?'('+dates[0]+' → '+dates[dates.length-1]+')':'';
+  upd(charts.daily,dates,
+    [dates.map(function(d){return byDate[d].dt;}),
+     dates.map(function(d){return byDate[d].no;})]);
+
+  charts.status.data.datasets[0].data=[g,d,t];
+  charts.status.update('none');
+
+  var sStore=sort2(byStore,10);
+  upd(charts.store,sStore.map(function(x){return shorten(x[0],22);}),
+    [sStore.map(function(x){return x[1];})]);
+
+  var sProd=sort2(byProduct,8);
+  upd(charts.product,sProd.map(function(x){return x[0];}),
+    [sProd.map(function(x){return x[1];})]);
+
+  var sStaff=Object.entries(byStaff).sort(function(a,b){return b[1].dt-a[1].dt;}).slice(0,8);
+  upd(charts.staff,sStaff.map(function(x){return x[0];}),
+    [sStaff.map(function(x){return x[1].dt;}),
+     sStaff.map(function(x){return Object.keys(x[1].pts).length;})]);
+
+  var sDebt=sort2(debtStore,10);
+  upd(charts.debt,sDebt.map(function(x){return shorten(x[0],22);}),
+    [sDebt.map(function(x){return x[1];})]);
+
+  var sPay=Object.entries(payStore).sort(function(a,b){return (b[1].da+b[1].chua)-(a[1].da+a[1].chua);}).slice(0,10);
+  upd(charts.pay,sPay.map(function(x){return shorten(x[0],15);}),
+    [sPay.map(function(x){return x[1].da;}),
+     sPay.map(function(x){return x[1].chua;})]);
+}
+
+function upd(ch,labels,datasetsData){
+  ch.data.labels=labels;
+  datasetsData.forEach(function(data,i){if(ch.data.datasets[i])ch.data.datasets[i].data=data;});
+  ch.update('none');
+}
+function sort2(obj,n){return Object.entries(obj).sort(function(a,b){return b[1]-a[1];}).slice(0,n);}
+function shorten(s,n){return s.length>n?s.substring(0,n-2)+'...':s;}
+
+// ===== TABLE =====
+var sortMap={ngay:'ngay',ch:'ch',ng:'ng',sp:'sp',sl:'sl',dg:'dg',gr:'gr',net:'net'};
+function sortTable(k){
+  if(sortCol===k)sortAsc=!sortAsc;
+  else{sortCol=k;sortAsc=false;}
+  renderTable(1);
+}
+
+function renderTable(pg){
+  if(pg)curPage=pg;
+  var srch=(document.getElementById('tbl-srch').value||'').toLowerCase();
+  var rows=FILT.slice();
+
+  if(srch){
+    rows=rows.filter(function(r){return r.join(' ').toLowerCase().indexOf(srch)>=0;});
+  }
+  if(sortCol&&sortMap[sortCol]){
+    var k=sortMap[sortCol];
+    var numKeys={sl:1,dg:1,gr:1,net:1};
+    rows.sort(function(a,b){
+      var va=numKeys[k]?num(a,k):str(a,k);
+      var vb=numKeys[k]?num(b,k):str(b,k);
+      if(va<vb)return sortAsc?-1:1;
+      if(va>vb)return sortAsc?1:-1;
+      return 0;
+    });
+  }
+
+  var total=rows.length;
+  var pages=Math.max(1,Math.ceil(total/PAGE));
+  if(curPage>pages)curPage=1;
+  var start=(curPage-1)*PAGE;
+  var prows=rows.slice(start,start+PAGE);
+
+  var h='';
+  if(!prows.length){h='<tr><td colspan="13" class="no-data">Khong co du lieu</td></tr>';}
+  prows.forEach(function(r){
+    var t=str(r,'tt');
+    var p=str(r,'pay');
+    var tCls=(t==='Giao')?'bg':(t==='\u0110\u1ed5i'||t==='Doi')?'bd2':'bt';
+    var pCls=(p.indexOf('\u0110\u00e3')>=0||p.indexOf('Da ')>=0)?'bda':'bch';
+    var n=num(r,'net');
+    h+='<tr>'+
+      '<td>'+str(r,'ngay')+'</td>'+
+      '<td>'+str(r,'ch')+'</td>'+
+      '<td>'+str(r,'ng')+'</td>'+
+      '<td>'+str(r,'sp')+'</td>'+
+      '<td><span class="badge '+tCls+'">'+t+'</span></td>'+
+      '<td style="text-align:right">'+fmtI(num(r,'sl'))+'</td>'+
+      '<td style="text-align:right">'+(r[C.kl]||'')+'</td>'+
+      '<td style="text-align:right">'+fmtI(num(r,'dg'))+'</td>'+
+      '<td style="text-align:right">'+fmtI(num(r,'gr'))+'</td>'+
+      '<td style="text-align:right;color:#ffb347">'+fmtI(num(r,'ck'))+'</td>'+
+      '<td style="text-align:right">'+fmtI(num(r,'vt'))+'</td>'+
+      '<td style="text-align:right;color:#00d4aa;font-weight:700">'+fmtI(n)+'</td>'+
+      '<td><span class="badge '+pCls+'">'+shorten(p||'N/A',12)+'</span></td>'+
+      '</tr>';
+  });
+
+  document.getElementById('tbl-body').innerHTML=h;
+  document.getElementById('tbl-info').textContent=
+    'Hien thi '+(start+1)+'-'+Math.min(start+PAGE,total)+' / '+total.toLocaleString('vi')+' dong';
+  document.getElementById('tbl-top-info').textContent=total.toLocaleString('vi')+' dong';
+
+  var ph='';
+  if(curPage>1)ph+='<button class="pg" onclick="renderTable('+(curPage-1)+')">‹</button>';
+  var ps=Math.max(1,curPage-2),pe=Math.min(pages,curPage+2);
+  for(var pp=ps;pp<=pe;pp++){
+    ph+='<button class="pg'+(pp===curPage?' on':'')+'" onclick="renderTable('+pp+')">'+pp+'</button>';
+  }
+  if(curPage<pages)ph+='<button class="pg" onclick="renderTable('+(curPage+1)+')">›</button>';
+  document.getElementById('pager').innerHTML=ph;
+}
+
+// ===== FORMAT =====
+function fmtM(n){
+  if(!n)return '0d';
+  var a=Math.abs(n);
+  if(a>=1000000000)return (n/1000000000).toFixed(1)+'B';
+  if(a>=1000000)return (n/1000000).toFixed(1)+'M';
+  if(a>=1000)return (n/1000).toFixed(0)+'K';
+  return n.toLocaleString('vi')+'d';
+}
+function fmtFull(n){return (n||0).toLocaleString('vi')+'d';}
+function fmtAxis(v){
+  var a=Math.abs(v);
+  if(a>=1000000)return (v/1000000).toFixed(1)+'M';
+  if(a>=1000)return (v/1000).toFixed(0)+'K';
+  return v;
+}
+function fmtI(n){return n?n.toLocaleString('vi'):'';}
+
+// ===== UI =====
+function showLoad(b){document.getElementById('loading').style.display=b?'flex':'none';}
+function showErr(msg){var e=document.getElementById('err-bar');e.textContent=msg;e.style.display=msg?'block':'none';}
+function renderAll(){renderKPIs();updateCharts();renderTable(1);}
+
+// ===== INIT =====
+function init(){
+  var saved=localStorage.getItem('ds_url');
+  var cols=localStorage.getItem('ds_cols');
+  if(cols){try{C=JSON.parse(cols);}catch(e){}}
+  if(saved){
+    document.getElementById('inp-url').value=saved;
+    document.getElementById('inp-sname').value=localStorage.getItem('ds_sheet')||'';
+    showApp();
+    initCharts();
+    loadData();
+  } else {
+    showSetup();
+  }
+  setInterval(function(){
+    if(document.getElementById('app').style.display!=='none')loadData();
+  },5*60*1000);
+}
+
+var _APP_PW = 'nemthanh123';
+var _SESSION_KEY = 'dashHD_auth';
+
+function checkAuth(){
+  var s=sessionStorage.getItem(_SESSION_KEY);
+  if(s===_APP_PW){document.getElementById('login-overlay').classList.add('hidden');}
+  else{document.getElementById('login-overlay').classList.remove('hidden');setTimeout(function(){var i=document.getElementById('loginInp');if(i)i.focus();},100);}
+}
+
+function doLogin(){
+  var inp=document.getElementById('loginInp');
+  var err=document.getElementById('loginErr');
+  if(!inp)return;
+  if(inp.value===_APP_PW){
+    sessionStorage.setItem(_SESSION_KEY,_APP_PW);
+    document.getElementById('login-overlay').classList.add('hidden');
+    err.textContent='';
+  } else {
+    err.textContent='Mat khau khong dung, thu lai!';
+    inp.value='';inp.focus();
+  }
+}
+
+window.onload=function(){checkAuth();init();};
+
+</script>
+</body>
+</html>
